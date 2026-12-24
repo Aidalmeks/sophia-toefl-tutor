@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sophia · 托福学习助手</title>
+<style>
+body{margin:6vh auto;padding:0 5%;max-width:740px;background:#f7f6ef;color:#183f39;font:17px/1.7 system-ui}
+h1{font:52px Georgia;margin:10px 0}
+article,form{padding:20px;background:white;border:1px solid #deded4;border-radius:15px;margin:16px 0;overflow-wrap:anywhere}
+article{white-space:pre-wrap}article.user{background:#e2f0e8;margin-left:10%}
+textarea{width:100%;border:none;resize:vertical;font:inherit}
+footer{display:flex;align-items:center;justify-content:space-between;gap:12px}
+button{background:#155849;color:white;border:none;padding:10px 22px;border-radius:30px;font:inherit;white-space:nowrap;cursor:pointer}
+button:disabled{opacity:.55}small,details{color:#506962;font-size:14px}summary{cursor:pointer}
+</style>
+<main>
+<small>TOEFL PRACTICE　/　托福学习助手</small>
+<h1>Sophia</h1>
+<p>贴一段英文回答，或者告诉我你想复习哪份笔记。</p>
+<section aria-live="polite"></section>
+<form>
+<textarea rows="4" aria-label="学习问题" required>请参考口语笔记，帮我把 “I prefer studying alone because it is good.” 说得更具体。先问我一个问题。</textarea>
+<footer><small>对话与检索片段将发送至 xAI。请勿输入敏感信息。</small><button>发送</button></footer>
+</form>
+</main>
+<script>
+const form=document.querySelector('form'), box=form.querySelector('textarea'), button=form.querySelector('button')
+const messages=[]
+function show(label,text,kind=''){
+  const card=document.createElement('article')
+  card.className=kind
+  const title=document.createElement('strong')
+  title.textContent=label
+  card.append(title,'\n'+text)
+  document.querySelector('section').append(card)
+  return card
+}
+form.onsubmit=async event=>{
+  event.preventDefault()
+  const content=box.value.trim()
+  if(!content||button.disabled)return
+  button.disabled=true
+  button.textContent='思考中…'
+  box.value=''
+  const question=show('你',content,'user')
+  messages.push({role:'user',content})
+  try{
+    const response=await fetch('/chat-sophia',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({messages:messages.slice(-20)})})
+    const data=await response.json()
+    if(!response.ok)throw new Error(data.error)
+    messages.push({role:'assistant',content:data.reply})
+    const card=show('Sophia',data.reply)
+    for(const source of data.sources){
+      const detail=document.createElement('details'), title=document.createElement('summary')
+      title.textContent='检索片段 '+source.citation
+      detail.append(title,source.text)
+      card.append(detail)
+    }
+  }catch(error){
+    messages.pop()
+    question.remove()
+    if(!box.value)box.value=content
+    show('发送失败',error.message)
+  }finally{
+    button.disabled=false
+    button.textContent='发送'
+    form.scrollIntoView({block:'nearest'})
+  }
+}
+</script>
+</html>
